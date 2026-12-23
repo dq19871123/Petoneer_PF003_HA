@@ -1,0 +1,199 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "添加派旺 Petoneer PF003 双餐喂食器",
+        "description": "请选择获取 PF003 本地蓝牙密钥的方式。配置保存后，日常开盖、定时与状态同步 100% 通过您已接入 HA 的 ESPHome ESP32 蓝牙代理纯本地运行。",
+        "menu_options": {
+          "cloud_login": "涂鸦账号登录（推荐：自动拉取密钥与设备）",
+          "cloud_token": "涂鸦开发者密钥 + Device ID / UID（免 App 密码）",
+          "manual": "纯离线手动录入（直接挑选蓝牙设备并填密钥）"
+        }
+      },
+      "cloud_login": {
+        "title": "涂鸦云端账号登录",
+        "description": "填写涂鸦 IoT 开发者平台项目密钥及已关联的涂鸦/智能生活/派旺 App 账号密码。登录仅用于一次性提取 device_id、uuid 与 local_key，不会在本地保存您的账号密码。",
+        "data": {
+          "endpoint": "涂鸦云数据中心",
+          "access_id": "Access ID (Client ID)",
+          "access_secret": "Access Secret (Client Secret)",
+          "app_schema": "所属手机 App",
+          "country_code": "国家/地区区号（中国填 86）",
+          "username": "App 登录账号（手机号或邮箱）",
+          "password": "App 登录密码"
+        },
+        "data_description": {
+          "endpoint": "必须与涂鸦 IoT 云项目所选数据中心保持一致（国内通常选中国数据中心）。",
+          "country_code": "纯数字区号，不要带 + 号（中国大陆填 86）。",
+          "username": "需已在涂鸦 IoT 平台 -> 设备 -> 关联涂鸦 App 账号中完成扫码关联。"
+        }
+      },
+      "cloud_token": {
+        "title": "涂鸦开发者密钥拉取设备（免 App 密码）",
+        "description": "若您的手机 App 为微信/验证码登录无密码，或账号登录返回 1106 权限错误，可使用此模式。填写任意一项 Device ID 或用户 UID 即可自动拉取密钥。",
+        "data": {
+          "endpoint": "涂鸦云数据中心",
+          "access_id": "Access ID (Client ID)",
+          "access_secret": "Access Secret (Client Secret)",
+          "device_id": "设备 ID / 虚拟 ID（与 UID 二选一）",
+          "user_uid": "涂鸦用户 UID（与设备 ID 二选一）"
+        },
+        "data_description": {
+          "device_id": "可在涂鸦 IoT 控制台设备列表或手机 App“设备信息 -> 虚拟 ID”中查看。",
+          "user_uid": "可在涂鸦 IoT 控制台 -> 设备 -> 关联涂鸦 App 账号列表中查看。"
+        }
+      },
+      "select_device": {
+        "title": "选择要接入的 PF003 喂食器",
+        "description": "以下是从涂鸦云端拉取到的设备列表（PF003 已自动置顶），若您的 ESPHome ESP32 蓝牙代理已扫描到该设备，右侧将显示实时信号强度 (RSSI)。",
+        "data": {
+          "device_id": "目标喂食器"
+        }
+      },
+      "select_ble": {
+        "title": "关联 ESPHome 蓝牙代理设备",
+        "description": "涂鸦云端未返回 {device_name} 的唯一蓝牙 MAC 地址。请从下方 ESPHome ESP32 蓝牙代理实时扫描列表中勾选该喂食器，或选择手动输入 MAC。",
+        "data": {
+          "ble_select": "ESPHome 蓝牙代理已发现设备",
+          "mac": "手动输入蓝牙 MAC（仅上方选择“手动输入”时生效）"
+        },
+        "data_description": {
+          "mac": "标准格式：AA:BB:CC:DD:EE:FF"
+        }
+      },
+      "manual": {
+        "title": "纯离线手动配置 PF003",
+        "description": "不连接任何外网，直接从 ESPHome ESP32 蓝牙代理扫描列表中选择设备并填写本地加密凭证。",
+        "data": {
+          "device_name": "设备显示名称",
+          "ble_select": "ESPHome 蓝牙代理已发现设备",
+          "mac": "手动输入蓝牙 MAC（仅上方选择“手动输入”时生效）",
+          "device_id": "涂鸦 Device ID",
+          "uuid": "硬件 BLE UUID（16 位或 20 位）",
+          "local_key": "本地加密密钥 Local Key（16 位）",
+          "product_id": "产品型号 Product ID (PID)"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "涂鸦云端鉴权失败。请检查 Access ID/Secret、数据中心、App 账号密码或项目 API 权限，也可改用“开发者密钥”模式。",
+      "cannot_connect": "无法连接到涂鸦云服务器，请检查 Home Assistant 网络连通性。",
+      "no_devices_found": "该账号下未拉取到包含有效 local_key 和 uuid 的设备，请确认已在涂鸦 IoT 平台关联 App 账号。",
+      "uid_or_device_id_required": "请至少填写“设备 ID”或“涂鸦用户 UID”中的一项。",
+      "invalid_mac": "蓝牙 MAC 地址格式不正确（示例：AA:BB:CC:DD:EE:FF）。",
+      "invalid_local_key": "Local Key 长度不能少于 6 位字符。",
+      "unknown": "发生未知错误，请查看 Home Assistant 系统日志获取详情。"
+    },
+    "abort": {
+      "already_configured": "该台 Petoneer PF003 喂食器已经添加过了。",
+      "not_supported": "发现的蓝牙设备不是受支持的 Petoneer PF003 (di4at0w2 / ceweigja)。",
+      "unknown": "配置流程因状态异常中止，请重试。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Petoneer PF003 蓝牙连接与行为选项",
+        "description": "针对 ESPHome ESP32 蓝牙代理槽位占用与 4 节 5 号电池续航进行精细调优。",
+        "data": {
+          "idle_disconnect_seconds": "蓝牙空闲自动断连时长（秒）",
+          "poll_interval_minutes": "后台定时同步周期（分钟）",
+          "auto_enable_on_time_change": "修改餐盒开盖时间时自动开启该侧定时开关"
+        },
+        "data_description": {
+          "idle_disconnect_seconds": "操作完成后空闲超过该时长自动断开 BLE（建议 30~60 秒），释放 ESP32 连接槽位并省电。",
+          "poll_interval_minutes": "后台自动连上设备校准硬件时钟、刷新电量与倒计时的间隔（10~360 分钟）。",
+          "auto_enable_on_time_change": "开启后与原厂 Petoneer App 逻辑一致：调整时间选择器后自动启用该餐盒定时。"
+        }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "open_left_bowl": {
+        "name": "左餐盒立即开盖"
+      },
+      "open_right_bowl": {
+        "name": "右餐盒立即开盖"
+      },
+      "refresh_feed_log": {
+        "name": "刷新开盖历史日志"
+      }
+    },
+    "switch": {
+      "left_timer_enabled": {
+        "name": "左餐盒定时开关"
+      },
+      "right_timer_enabled": {
+        "name": "右餐盒定时开关"
+      },
+      "feed_buzzer": {
+        "name": "开盖蜂鸣提示音"
+      },
+      "manual_button": {
+        "name": "机身手动开盖按键"
+      }
+    },
+    "time": {
+      "left_open_time": {
+        "name": "左餐盒开盖时间"
+      },
+      "right_open_time": {
+        "name": "右餐盒开盖时间"
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "电池电量"
+      },
+      "left_countdown": {
+        "name": "左餐盒开盖倒计时"
+      },
+      "right_countdown": {
+        "name": "右餐盒开盖倒计时"
+      },
+      "last_open_record": {
+        "name": "最近开盖记录"
+      }
+    }
+  },
+  "services": {
+    "set_dual_schedule": {
+      "name": "设置双餐盒定时计划",
+      "description": "通过单帧 6 字节 DP 101 一次性原子化写入左、右两个餐盒的定时开关与开盖时刻。",
+      "fields": {
+        "device_id": {
+          "name": "设备 ID",
+          "description": "涂鸦 Device ID（若仅配置了 1 台 PF003 可留空自动选择）。"
+        },
+        "left_enabled": {
+          "name": "启用左餐盒定时",
+          "description": "是否开启左餐盒单次定时开盖。"
+        },
+        "left_time": {
+          "name": "左餐盒开盖时间",
+          "description": "左餐盒定时开盖时刻 (HH:MM:SS)。"
+        },
+        "right_enabled": {
+          "name": "启用右餐盒定时",
+          "description": "是否开启右餐盒单次定时开盖。"
+        },
+        "right_time": {
+          "name": "右餐盒开盖时间",
+          "description": "右餐盒定时开盖时刻 (HH:MM:SS)。"
+        }
+      }
+    },
+    "sync_now": {
+      "name": "立即蓝牙同步状态",
+      "description": "立即通过 ESPHome ESP32 蓝牙代理连接喂食器，校准系统时间并刷新电量、定时计划、倒计时与历史日志。",
+      "fields": {
+        "device_id": {
+          "name": "设备 ID",
+          "description": "涂鸦 Device ID（若仅配置了 1 台 PF003 可留空自动选择）。"
+        }
+      }
+    }
+  }
+}

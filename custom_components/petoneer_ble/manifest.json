@@ -1,0 +1,29 @@
+{
+  "domain": "petoneer_ble",
+  "name": "Petoneer PF003 BLE",
+  "bluetooth": [
+    {
+      "service_uuid": "0000fd50-0000-1000-8000-00805f9b34fb",
+      "connectable": true
+    },
+    {
+      "service_uuid": "00001910-0000-1000-8000-00805f9b34fb",
+      "connectable": true
+    }
+  ],
+  "codeowners": [
+    "@dq19871123"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth_adapters"
+  ],
+  "documentation": "https://github.com/dq19871123/Petoneer_PF003_HA",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/dq19871123/Petoneer_PF003_HA/issues",
+  "requirements": [
+    "bleak-retry-connector>=3.5.0",
+    "cryptography>=42.0.0"
+  ],
+  "version": "1.0.0"
+}

@@ -1,0 +1,36 @@
+# Local documentation and unit test directories (kept locally, excluded from GitHub repo)
+/doc/
+/tests/
+
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local Tuya / BLE credential dumps (NEVER commit real device keys!)
+devices.json
+tuya-raw.json
+snapshot.json
+secrets.yaml
+credentials.json
+*.key
+*.pem
+.env
+.env.*
+
+# Home Assistant local test storage
+.storage/
+*.log
+home-assistant_v2.db*
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

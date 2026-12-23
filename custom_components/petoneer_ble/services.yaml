@@ -1,0 +1,49 @@
+set_dual_schedule:
+  name: 设置双餐盒定时计划
+  description: 通过单帧 DP 101 (6 字节) 一次性原子化写入左、右两个餐盒的定时开盖开关与开盖时刻，写入硬件 Flash 后断电/断网仍会准点执行。
+  fields:
+    device_id:
+      name: 设备 ID (可选)
+      description: 涂鸦 Device ID（若仅添加了一台 PF003 可留空自动选择）。
+      required: false
+      selector:
+        text:
+    left_enabled:
+      name: 启用左餐盒定时
+      description: 是否开启左餐盒单次定时开盖。
+      required: true
+      default: true
+      selector:
+        boolean:
+    left_time:
+      name: 左餐盒开盖时间
+      description: 左餐盒开盖时刻 (HH:MM:SS)。
+      required: true
+      default: "07:30:00"
+      selector:
+        time:
+    right_enabled:
+      name: 启用右餐盒定时
+      description: 是否开启右餐盒单次定时开盖。
+      required: true
+      default: true
+      selector:
+        boolean:
+    right_time:
+      name: 右餐盒开盖时间
+      description: 右餐盒开盖时刻 (HH:MM:SS)。
+      required: true
+      default: "18:00:00"
+      selector:
+        time:
+
+sync_now:
+  name: 立即蓝牙同步状态
+  description: 立即通过 ESPHome ESP32 蓝牙代理连接喂食器，校准系统时间并拉取最新电量、定时计划、倒计时与历史日志。
+  fields:
+    device_id:
+      name: 设备 ID (可选)
+      description: 涂鸦 Device ID（若仅添加了一台 PF003 可留空自动选择）。
+      required: false
+      selector:
+        text:

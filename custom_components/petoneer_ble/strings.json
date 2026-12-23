@@ -1,0 +1,199 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add Petoneer PF003 (Two-Meal Feeder)",
+        "description": "Choose how to obtain your PF003 local Bluetooth credentials. After setup, all daily operations run 100% locally via your ESPHome ESP32 Bluetooth Proxy.",
+        "menu_options": {
+          "cloud_login": "Tuya Cloud Account Login (Recommended - Auto-fetch Keys)",
+          "cloud_token": "Tuya Developer Key + Device ID / UID (No App Password)",
+          "manual": "Manual Offline Setup (Enter MAC & Local Key directly)"
+        }
+      },
+      "cloud_login": {
+        "title": "Tuya Cloud Account Login",
+        "description": "Enter your Tuya IoT Platform project credentials and Smart Life / Tuya Smart / Petoneer App account. Credentials are only used once to fetch device_id, uuid, and local_key and are NOT stored.",
+        "data": {
+          "endpoint": "Tuya Data Center",
+          "access_id": "Access ID (Client ID)",
+          "access_secret": "Access Secret (Client Secret)",
+          "app_schema": "Mobile App Schema",
+          "country_code": "Country Code (e.g. 86, 1)",
+          "username": "App Account (Phone or Email)",
+          "password": "App Password"
+        },
+        "data_description": {
+          "endpoint": "Must match the data center of your Tuya IoT Cloud project.",
+          "country_code": "Numeric dial code without '+', e.g., 86 for Mainland China.",
+          "username": "Account linked under your Tuya IoT Cloud project -> Devices -> Link Tuya App Account."
+        }
+      },
+      "cloud_token": {
+        "title": "Fetch Keys via Tuya Developer Key",
+        "description": "Use this mode if your mobile App account has no password (e.g. SMS/WeChat login) or returns error 1106. Provide either a Device ID or a Tuya User UID.",
+        "data": {
+          "endpoint": "Tuya Data Center",
+          "access_id": "Access ID (Client ID)",
+          "access_secret": "Access Secret (Client Secret)",
+          "device_id": "Device ID (Optional if UID provided)",
+          "user_uid": "Tuya User UID (Optional if Device ID provided)"
+        },
+        "data_description": {
+          "device_id": "Virtual ID shown in Tuya IoT Console or App Device Information.",
+          "user_uid": "UID shown under Tuya IoT Console -> Devices -> Link Tuya App Account."
+        }
+      },
+      "select_device": {
+        "title": "Select Petoneer PF003 Device",
+        "description": "Choose the feeder fetched from Tuya Cloud. Devices currently seen by your ESPHome ESP32 Bluetooth Proxy show their live RSSI.",
+        "data": {
+          "device_id": "Feeder Device"
+        }
+      },
+      "select_ble": {
+        "title": "Bind ESPHome Bluetooth MAC",
+        "description": "Tuya Cloud did not return a unique Bluetooth MAC for {device_name}. Select it from devices currently discovered by your ESPHome ESP32 Bluetooth Proxy, or enter its MAC manually.",
+        "data": {
+          "ble_select": "Discovered BLE Devices (ESPHome Proxy)",
+          "mac": "Manual Bluetooth MAC (used when Manual Input is selected)"
+        },
+        "data_description": {
+          "mac": "Format: AA:BB:CC:DD:EE:FF"
+        }
+      },
+      "manual": {
+        "title": "Manual Offline PF003 Setup",
+        "description": "Select the feeder from your ESPHome ESP32 Bluetooth Proxy scan list and enter its Tuya BLE credentials.",
+        "data": {
+          "device_name": "Device Name",
+          "ble_select": "Discovered BLE Devices (ESPHome Proxy)",
+          "mac": "Manual Bluetooth MAC (used when Manual Input is selected)",
+          "device_id": "Tuya Device ID",
+          "uuid": "Hardware BLE UUID (16 or 20 chars)",
+          "local_key": "Local Key (16 chars)",
+          "product_id": "Product ID (PID)"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Authentication failed. Check Access ID/Secret, data center, linked App account, or try Developer Key mode.",
+      "cannot_connect": "Unable to reach Tuya Cloud servers. Check network connectivity.",
+      "no_devices_found": "No devices with valid local_key/uuid were found under this account.",
+      "uid_or_device_id_required": "Please enter at least one of Device ID or User UID.",
+      "invalid_mac": "Invalid Bluetooth MAC address format (expected AA:BB:CC:DD:EE:FF).",
+      "invalid_local_key": "Local Key must be at least 6 characters long.",
+      "unknown": "Unexpected error occurred. Check Home Assistant logs for details."
+    },
+    "abort": {
+      "already_configured": "This Petoneer PF003 device is already configured.",
+      "not_supported": "Discovered Bluetooth device is not a supported Petoneer PF003 (di4at0w2 / ceweigja).",
+      "unknown": "Setup aborted due to an unexpected state."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Petoneer PF003 Connection & Behavior Options",
+        "description": "Tune ESPHome ESP32 Bluetooth Proxy connection slot release and feeder battery consumption.",
+        "data": {
+          "idle_disconnect_seconds": "Idle auto-disconnect timeout (seconds)",
+          "poll_interval_minutes": "Background sync interval (minutes)",
+          "auto_enable_on_time_change": "Auto-enable timer switch when changing meal time"
+        },
+        "data_description": {
+          "idle_disconnect_seconds": "Disconnect BLE after being idle (15-300s) to free ESP32 proxy slots and save 4xAA battery.",
+          "poll_interval_minutes": "Interval for background clock sync and battery/status refresh (10-360 min).",
+          "auto_enable_on_time_change": "Matches official Petoneer App behavior: editing a bowl's open time automatically turns on that bowl's timer."
+        }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "open_left_bowl": {
+        "name": "Open Left Bowl"
+      },
+      "open_right_bowl": {
+        "name": "Open Right Bowl"
+      },
+      "refresh_feed_log": {
+        "name": "Refresh Feed History"
+      }
+    },
+    "switch": {
+      "left_timer_enabled": {
+        "name": "Left Bowl Timer"
+      },
+      "right_timer_enabled": {
+        "name": "Right Bowl Timer"
+      },
+      "feed_buzzer": {
+        "name": "Open Lid Buzzer"
+      },
+      "manual_button": {
+        "name": "Manual Physical Button"
+      }
+    },
+    "time": {
+      "left_open_time": {
+        "name": "Left Bowl Open Time"
+      },
+      "right_open_time": {
+        "name": "Right Bowl Open Time"
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "left_countdown": {
+        "name": "Left Bowl Countdown"
+      },
+      "right_countdown": {
+        "name": "Right Bowl Countdown"
+      },
+      "last_open_record": {
+        "name": "Last Open Record"
+      }
+    }
+  },
+  "services": {
+    "set_dual_schedule": {
+      "name": "Set dual-bowl schedule",
+      "description": "Atomically write both left and right bowl one-shot schedules in a single 6-byte DP 101 frame.",
+      "fields": {
+        "device_id": {
+          "name": "Device ID",
+          "description": "Tuya Device ID (optional if only one PF003 is configured)."
+        },
+        "left_enabled": {
+          "name": "Enable left bowl timer",
+          "description": "Whether the left bowl one-shot schedule is enabled."
+        },
+        "left_time": {
+          "name": "Left bowl open time",
+          "description": "Scheduled open time for the left bowl (HH:MM:SS)."
+        },
+        "right_enabled": {
+          "name": "Enable right bowl timer",
+          "description": "Whether the right bowl one-shot schedule is enabled."
+        },
+        "right_time": {
+          "name": "Right bowl open time",
+          "description": "Scheduled open time for the right bowl (HH:MM:SS)."
+        }
+      }
+    },
+    "sync_now": {
+      "name": "Sync Bluetooth status now",
+      "description": "Connect immediately via ESPHome ESP32 Bluetooth Proxy to sync RTC clock, battery, schedule, countdown, and feed history.",
+      "fields": {
+        "device_id": {
+          "name": "Device ID",
+          "description": "Tuya Device ID (optional if only one PF003 is configured)."
+        }
+      }
+    }
+  }
+}
