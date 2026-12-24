@@ -39,7 +39,7 @@ set_dual_schedule:
 
 sync_now:
   name: 立即蓝牙同步状态
-  description: 立即通过 ESPHome ESP32 蓝牙代理连接喂食器，校准系统时间并拉取最新电量、定时计划、倒计时与历史日志。
+  description: 立即通过 Home Assistant 蓝牙适配器连接喂食器，校准系统时间并拉取最新电量、定时计划、倒计时与历史日志。
   fields:
     device_id:
       name: 设备 ID (可选)

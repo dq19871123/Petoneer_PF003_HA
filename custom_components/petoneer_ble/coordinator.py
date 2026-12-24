@@ -198,7 +198,7 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
         async with self._ble_lock:
             if self._ble_client.is_connected:
                 _LOGGER.debug(
-                    "[%s] 空闲达到 %d 秒，主动断开 BLE 释放 ESPHome 槽位",
+                    "[%s] 空闲达到 %d 秒，主动断开蓝牙连接以释放资源并省电",
                     self.device_name,
                     self.idle_disconnect_seconds,
                 )
@@ -220,8 +220,8 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
         )
         if ble_device is None:
             raise HomeAssistantError(
-                f"ESPHome 蓝牙代理当前未扫描到可连接的 PF003 ({self.address})，"
-                "请确认喂食器电池有电且在 ESP32 信号范围内，并已关闭手机端 Petoneer/涂鸦 App 后台连接。"
+                f"当前未扫描到可连接的 PF003 ({self.address})，"
+                "请确认喂食器电池有电且在蓝牙信号范围内，并已关闭手机端 Petoneer/涂鸦/智能生活 App 后台连接。"
             )
 
         info = await self._ble_client.async_connect(ble_device)

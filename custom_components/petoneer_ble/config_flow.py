@@ -303,7 +303,7 @@ class PetoneerBleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             matched_mac = dev.mac or self._match_cloud_device_to_ble(dev, ble_map)
             if matched_mac and matched_mac in ble_map:
                 info = ble_map[matched_mac]
-                ble_badge = f"ESPHome已发现 RSSI {info.rssi}dBm ({info.source})"
+                ble_badge = f"已发现 RSSI {info.rssi}dBm ({info.source})"
             elif matched_mac:
                 ble_badge = f"MAC: {matched_mac}"
             else:

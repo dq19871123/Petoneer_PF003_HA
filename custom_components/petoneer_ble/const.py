@@ -12,9 +12,9 @@ from typing import Final
 # ==============================================================================
 DOMAIN: Final = "petoneer_ble"
 MANUFACTURER: Final = "Petoneer"
-MODEL_PF003: Final = "PF003 Two-Meal Smart Pet Feeder"
+MODEL_PF003: Final = "Petoneer Two-Meal Feeder PF003"
 
-# 派旺内部设备分类号 (BaseConfig.DOUBLE_MEAL_PET_FEEDER_DEVICE = 17)
+# 湃妮内部设备分类号 (BaseConfig.DOUBLE_MEAL_PET_FEEDER_DEVICE = 17)
 PETONEER_CATEGORY_PF003: Final = 17
 
 # PF003 双批次/模组官方涂鸦 Product ID 白名单
@@ -110,7 +110,7 @@ TUYA_CLOUD_ENDPOINTS: Final[dict[str, str]] = {
 TUYA_APP_SCHEMAS: Final[dict[str, str]] = {
     "smartlife": "智能生活 (Smart Life)",
     "tuyaSmart": "涂鸦智能 (Tuya Smart)",
-    "petoneer": "派旺宠物 (Petoneer)",
+    "petoneer": "湃妮 (Petoneer)",
 }
 
 # ==============================================================================

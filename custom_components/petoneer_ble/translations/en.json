@@ -3,11 +3,11 @@
     "flow_title": "{name}",
     "step": {
       "user": {
-        "title": "Add Petoneer PF003 (Two-Meal Feeder)",
-        "description": "Choose how to obtain your PF003 local Bluetooth credentials. After setup, all daily operations run 100% locally via your ESPHome ESP32 Bluetooth Proxy.",
+        "title": "Add Petoneer Two-Meal Feeder PF003",
+        "description": "Choose how to obtain your PF003 local Bluetooth credentials. After setup, all daily operations run 100% locally via Home Assistant Bluetooth.",
         "menu_options": {
-          "cloud_login": "Tuya Cloud Account Login (Recommended - Auto-fetch Keys)",
-          "cloud_token": "Tuya Developer Key + Device ID / UID (No App Password)",
+          "cloud_login": "Tuya Cloud Account Login (Auto-fetch Keys)",
+          "cloud_token": "Tuya Developer Key + Device ID / UID (Recommended - No App Password)",
           "manual": "Manual Offline Setup (Enter MAC & Local Key directly)"
         }
       },
@@ -45,17 +45,17 @@
         }
       },
       "select_device": {
-        "title": "Select Petoneer PF003 Device",
-        "description": "Choose the feeder fetched from Tuya Cloud. Devices currently seen by your ESPHome ESP32 Bluetooth Proxy show their live RSSI.",
+        "title": "Select Petoneer Two-Meal Feeder PF003",
+        "description": "Choose the feeder fetched from Tuya Cloud. Devices currently seen by Home Assistant Bluetooth show their live RSSI.",
         "data": {
           "device_id": "Feeder Device"
         }
       },
       "select_ble": {
-        "title": "Bind ESPHome Bluetooth MAC",
-        "description": "Tuya Cloud did not return a unique Bluetooth MAC for {device_name}. Select it from devices currently discovered by your ESPHome ESP32 Bluetooth Proxy, or enter its MAC manually.",
+        "title": "Select Bluetooth MAC Address",
+        "description": "Tuya Cloud did not return a unique Bluetooth MAC for {device_name}. Select it from devices currently discovered by Home Assistant Bluetooth, or enter its MAC manually.",
         "data": {
-          "ble_select": "Discovered BLE Devices (ESPHome Proxy)",
+          "ble_select": "Discovered BLE Devices",
           "mac": "Manual Bluetooth MAC (used when Manual Input is selected)"
         },
         "data_description": {
@@ -64,10 +64,10 @@
       },
       "manual": {
         "title": "Manual Offline PF003 Setup",
-        "description": "Select the feeder from your ESPHome ESP32 Bluetooth Proxy scan list and enter its Tuya BLE credentials.",
+        "description": "Select the feeder from Home Assistant's Bluetooth scan list and enter its Tuya BLE credentials.",
         "data": {
           "device_name": "Device Name",
-          "ble_select": "Discovered BLE Devices (ESPHome Proxy)",
+          "ble_select": "Discovered BLE Devices",
           "mac": "Manual Bluetooth MAC (used when Manual Input is selected)",
           "device_id": "Tuya Device ID",
           "uuid": "Hardware BLE UUID (16 or 20 chars)",
@@ -86,23 +86,23 @@
       "unknown": "Unexpected error occurred. Check Home Assistant logs for details."
     },
     "abort": {
-      "already_configured": "This Petoneer PF003 device is already configured.",
-      "not_supported": "Discovered Bluetooth device is not a supported Petoneer PF003 (di4at0w2 / ceweigja).",
+      "already_configured": "This Petoneer Two-Meal Feeder PF003 is already configured.",
+      "not_supported": "Discovered Bluetooth device is not a supported Petoneer Two-Meal Feeder PF003 (di4at0w2 / ceweigja).",
       "unknown": "Setup aborted due to an unexpected state."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Petoneer PF003 Connection & Behavior Options",
-        "description": "Tune ESPHome ESP32 Bluetooth Proxy connection slot release and feeder battery consumption.",
+        "title": "Petoneer Two-Meal Feeder PF003 Options",
+        "description": "Tune Bluetooth idle disconnect timeout, background sync interval, and timer behavior to optimize connection availability and 4xAA battery life.",
         "data": {
           "idle_disconnect_seconds": "Idle auto-disconnect timeout (seconds)",
           "poll_interval_minutes": "Background sync interval (minutes)",
           "auto_enable_on_time_change": "Auto-enable timer switch when changing meal time"
         },
         "data_description": {
-          "idle_disconnect_seconds": "Disconnect BLE after being idle (15-300s) to free ESP32 proxy slots and save 4xAA battery.",
+          "idle_disconnect_seconds": "Disconnect BLE after being idle (15-300s) to free Bluetooth connection slots and save 4xAA battery.",
           "poll_interval_minutes": "Interval for background clock sync and battery/status refresh (10-360 min).",
           "auto_enable_on_time_change": "Matches official Petoneer App behavior: editing a bowl's open time automatically turns on that bowl's timer."
         }
@@ -187,7 +187,7 @@
     },
     "sync_now": {
       "name": "Sync Bluetooth status now",
-      "description": "Connect immediately via ESPHome ESP32 Bluetooth Proxy to sync RTC clock, battery, schedule, countdown, and feed history.",
+      "description": "Connect immediately via Home Assistant Bluetooth to sync RTC clock, battery, schedule, countdown, and feed history.",
       "fields": {
         "device_id": {
           "name": "Device ID",

@@ -722,7 +722,7 @@ class TuyaBleClient:
 
         await self.async_disconnect()
 
-        _LOGGER.debug("[%s] 正在通过 ESPHome/蓝牙适配器连接设备 %s", self.name, self.address)
+        _LOGGER.debug("[%s] 正在通过蓝牙适配器连接设备 %s", self.name, self.address)
         client = await establish_connection(
             BleakClientWithServiceCache,
             ble_device,
