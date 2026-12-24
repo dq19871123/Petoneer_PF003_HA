@@ -1,6 +1,8 @@
-# Local documentation and unit test directories (kept locally, excluded from GitHub repo)
+# Local documentation, unit tests, key extractor, and personal HA configs
 /doc/
 /tests/
+/key_extractor/
+/ha_config/
 
 # Python bytecode & virtual environments
 __pycache__/

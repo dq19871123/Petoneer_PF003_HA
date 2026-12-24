@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="custom_components/petoneer_ble/brand/dark_logo@2x.png">
+    <source media="(prefers-color-scheme: light)" srcset="custom_components/petoneer_ble/brand/logo@2x.png">
+    <img alt="Petoneer PF003 BLE" src="custom_components/petoneer_ble/brand/logo@2x.png" width="460">
+  </picture>
+</p>
+
 # Petoneer PF003 BLE for Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/dq19871123/Petoneer_PF003_HA)
