@@ -1188,13 +1188,18 @@ class TuyaBleClient:
                 code=FUN_SENDER_DEVICE_STATUS,
                 payload=b"",
                 security_flag=SECURITY_FLAG_SESSION_KEY,
-                timeout=4.0,
+                timeout=1.8,
             )
         except TimeoutError:
             # 部分旧版 MCU 收到 0x0003 后不单发 DeviceStatusSendRep，而是直接推送 0x8004 DP 帧
             _LOGGER.debug("[%s] 0x0003 状态查询未收到独立 ACK，继续等待 DP Notify", self.name)
 
-    async def async_publish_dps(self, dps: list[tuple[int, int, Any]]) -> None:
+    async def async_publish_dps(
+        self,
+        dps: list[tuple[int, int, Any]],
+        *,
+        timeout: float = BLE_COMMAND_TIMEOUT,
+    ) -> None:
         """下发一个或多个 DP 控制指令（自动按协议版本选择 v3 0x0002 或 v4 0x0027）。"""
         if not self.is_connected:
             raise ConnectionError("BLE 会话未就绪")
@@ -1210,6 +1215,7 @@ class TuyaBleClient:
             code=cmd_code,
             payload=payload,
             security_flag=SECURITY_FLAG_SESSION_KEY,
+            timeout=timeout,
         )
         _LOGGER.debug(
             "[%s] DP 指令下发应答: cmd=0x%04X, payload=%s",

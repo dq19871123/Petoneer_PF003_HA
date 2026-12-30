@@ -103,7 +103,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
         async def _handle_sync_now(call: ServiceCall) -> None:
             coord = _resolve_target_coordinator(hass, call.data.get(CONF_DEVICE_ID))
-            await coord.async_request_refresh()
+            await coord.async_sync_now()
 
         hass.services.async_register(
             DOMAIN,

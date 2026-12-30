@@ -11,10 +11,11 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 import logging
-from typing import Any
+from typing import Any, TypeVar
 
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
@@ -60,6 +61,11 @@ from .const import (
 from .tuya_ble_protocol import TuyaBleClient
 
 _LOGGER = logging.getLogger(__name__)
+_T = TypeVar("_T")
+
+# 全局建链互斥锁：ESP32 蓝牙代理虽可维持 3 个已连接会话，但同一时刻只能对 1 台设备执行 connecting 扫描握手；
+# 仅在建链握手阶段加锁（约 2~4 秒），建链完成后立即释放，彻底消除双喂食器同秒冷重连撞车。
+_GLOBAL_BLE_CONNECT_LOCK = asyncio.Lock()
 
 
 @dataclass
@@ -108,6 +114,7 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
         self._state = PF003State()
         self._ble_lock = asyncio.Lock()
         self._dp_received_event = asyncio.Event()
+        self._history_received_event = asyncio.Event()
         self._idle_disconnect_unsub: CALLBACK_TYPE | None = None
 
         self._ble_client = TuyaBleClient(
@@ -122,11 +129,13 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
         )
 
         poll_minutes = self.poll_interval_minutes
+        # 基于设备蓝牙 MAC 派生固定的秒级错峰偏移 (3..49s)，避免多台喂食器每小时后台轮询在同一秒撞车
+        stagger_seconds = (sum(self.address.encode("ascii")) % 47) + 3
         super().__init__(
             hass,
             _LOGGER,
             name=f"{DOMAIN}_{self.address}",
-            update_interval=timedelta(minutes=poll_minutes),
+            update_interval=timedelta(minutes=poll_minutes, seconds=stagger_seconds),
         )
         # 预填初始空状态，确保首次离线启动时实体仍可正常注册
         self.data = self._state
@@ -224,11 +233,41 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
                 "请确认喂食器电池有电且在蓝牙信号范围内，并已关闭手机端 Petoneer/涂鸦/智能生活 App 后台连接。"
             )
 
-        info = await self._ble_client.async_connect(ble_device)
+        async with _GLOBAL_BLE_CONNECT_LOCK:
+            if self._ble_client.is_connected:
+                return
+            ble_device = (
+                bluetooth.async_ble_device_from_address(
+                    self.hass, self.address, connectable=True
+                )
+                or ble_device
+            )
+            info = await self._ble_client.async_connect(ble_device)
         self._state.ble_connected = True
         self._state.firmware_version = info.device_version
         self._state.mcu_version = info.mcu_version
         self._state.protocol_version = info.protocol_version
+
+    async def _async_run_with_reconnect_locked(
+        self, op: Callable[[], Awaitable[_T]]
+    ) -> _T:
+        """在持有 _ble_lock 的前提下执行 BLE 操作；若复用旧空闲连接失效，自动断连重连重试一次。"""
+        had_existing_conn = self._ble_client.is_connected
+        await self._async_ensure_connected_locked()
+        try:
+            return await op()
+        except Exception as first_err:  # noqa: BLE001
+            if not had_existing_conn:
+                raise
+            _LOGGER.debug(
+                "[%s] 现有 BLE 连接操作异常 (%s)，正在自动重连重试一次...",
+                self.device_name,
+                first_err,
+            )
+            await self._ble_client.async_disconnect()
+            self._state.ble_connected = False
+            await self._async_ensure_connected_locked()
+            return await op()
 
     async def async_shutdown(self) -> None:
         """卸载集成或 HA 关闭时彻底断开蓝牙连接并清理定时器。"""
@@ -293,8 +332,13 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
                     if isinstance(raw_103, str)
                     else bytes(raw_103)
                 )
-                self._state.history = PF003Codec.decode_dp103_bytes(raw_bytes)
-                changed = True
+                decoded_entries = PF003Codec.decode_dp103_bytes(raw_bytes)
+                self._history_received_event.set()
+                if decoded_entries:
+                    self._state.history = PF003Codec.merge_history_entries(
+                        self._state.history, decoded_entries
+                    )
+                    changed = True
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("[%s] 解析 DP 103 失败: %s", self.device_name, err)
 
@@ -312,69 +356,106 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
             self.async_set_updated_data(self._state)
 
     # ------------------------------------------------------------------
-    # DataUpdateCoordinator 周期轮询同步
+    # 全量同步（系统对时 + 0x0003 全量状态 + DP 103 完整历史日志）
     # ------------------------------------------------------------------
+    async def _async_sync_all_locked(self) -> PF003State:
+        """在持有 _ble_lock 的前提下完成一次完整的时间校准、状态查询与历史日志拉取。"""
+
+        async def _do_sync() -> None:
+            # 1. 主动推送本地时间，确保喂食器内部 RTC 与 HA 时区一致
+            try:
+                await self._ble_client.async_publish_local_time()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("[%s] 主动同步本地时间忽略异常: %s", self.device_name, err)
+
+            # 2. 发送 0x0003 查询常规状态 (DP 11 电量 / DP 101 定时 / DP 102 倒计时 / DP 104 / DP 105)
+            self._dp_received_event.clear()
+            self._history_received_event.clear()
+            await self._ble_client.async_query_all_dps()
+
+            try:
+                await asyncio.wait_for(self._dp_received_event.wait(), timeout=2.0)
+                await asyncio.sleep(0.25)
+            except TimeoutError:
+                _LOGGER.debug("[%s] 等待 0x0003 状态上报超时，继续拉取历史日志", self.device_name)
+
+            # 3. 显式下发 DP 103 (5 字节全 0) 拉取硬件 Flash 历史开盖日志，并单独等待历史帧到达
+            self._history_received_event.clear()
+            try:
+                await self._ble_client.async_publish_dps(
+                    [(DP_FEED_HISTORY, DT_RAW, PF003Codec.encode_dp103_refresh_bytes())],
+                    timeout=3.5,
+                )
+            except TimeoutError:
+                _LOGGER.debug(
+                    "[%s] DP 103 刷新请求未收到独立命令 ACK，继续等待历史数据推送帧",
+                    self.device_name,
+                )
+
+            try:
+                await asyncio.wait_for(self._history_received_event.wait(), timeout=3.5)
+                await asyncio.sleep(0.25)
+            except TimeoutError:
+                _LOGGER.debug("[%s] 等待 DP 103 历史日志上报超时，保留现有历史缓存", self.device_name)
+
+        await self._async_run_with_reconnect_locked(_do_sync)
+        self._refresh_advertisement_meta()
+        self._state.last_sync_time = datetime.now().astimezone()
+        self._schedule_idle_disconnect()
+        self.async_set_updated_data(self._state)
+        return self._state
+
     async def _async_update_data(self) -> PF003State:
-        """定期短连设备，同步系统时钟与全量 DP 状态（电量/计划/倒计时/日志/按键）。"""
+        """DataUpdateCoordinator 定期后台轮询入口。"""
         try:
             async with self._ble_lock:
-                await self._async_ensure_connected_locked()
-                # 像原厂 App (MainFragment.setTime) 一样主动同步一次本地时间，确保离线定时精准
-                try:
-                    await self._ble_client.async_publish_local_time()
-                except Exception as err:  # noqa: BLE001
-                    _LOGGER.debug("[%s] 主动同步本地时间忽略异常: %s", self.device_name, err)
-
-                self._dp_received_event.clear()
-                await self._ble_client.async_query_all_dps()
-
-                # 等待设备通过 Notify 陆续推送全部 DP（及响应可能附带的对时请求）
-                try:
-                    await asyncio.wait_for(self._dp_received_event.wait(), timeout=3.0)
-                    # 首包到达后再留 0.8s 接收后续紧邻的 DP 推送帧
-                    await asyncio.sleep(0.8)
-                except TimeoutError:
-                    _LOGGER.debug("[%s] 等待 DP 全量上报超时，保留现有缓存", self.device_name)
-
-                self._state.last_sync_time = datetime.now().astimezone()
-                self._schedule_idle_disconnect()
-                return self._state
+                return await self._async_sync_all_locked()
         except Exception as err:
             raise UpdateFailed(f"同步 PF003 ({self.address}) 状态失败: {err}") from err
+
+    async def async_sync_now(self) -> None:
+        """无防抖立即同步（供 petoneer_ble.sync_now 服务与手动刷新按钮直接调用）。"""
+        try:
+            async with self._ble_lock:
+                await self._async_sync_all_locked()
+        except HomeAssistantError:
+            raise
+        except Exception as err:
+            raise HomeAssistantError(
+                f"同步 {self.device_name} ({self.address}) 失败: {err}"
+            ) from err
 
     # ------------------------------------------------------------------
     # 对外业务控制方法（供 Button / Switch / Time / Service 调用）
     # ------------------------------------------------------------------
     async def async_open_bowl(self, bowl: BowlSide) -> None:
-        """DP 2: 立即弹开左餐盒 (False) 或右餐盒 (True)。"""
+        """DP 2: 立即弹开左餐盒 (False) 或右餐盒 (True)，并同步最新历史与倒计时状态。"""
         dp_val = PF003Codec.encode_open_bowl(bowl)
         async with self._ble_lock:
-            await self._async_ensure_connected_locked()
-            await self._ble_client.async_publish_dps([(DP_QUICK_OPEN, DT_BOOL, dp_val)])
+            await self._async_run_with_reconnect_locked(
+                lambda: self._ble_client.async_publish_dps(
+                    [(DP_QUICK_OPEN, DT_BOOL, dp_val)]
+                )
+            )
             _LOGGER.info("[%s] 已下发立即开盖指令: %s", self.device_name, bowl)
-            # 开盖后延迟拉取最新历史记录与倒计时
+            # 开盖后延迟拉取最新历史记录与状态
             await asyncio.sleep(0.6)
+            self._history_received_event.clear()
             try:
                 await self._ble_client.async_publish_dps(
-                    [(DP_FEED_HISTORY, DT_RAW, PF003Codec.encode_dp103_refresh_bytes())]
+                    [(DP_FEED_HISTORY, DT_RAW, PF003Codec.encode_dp103_refresh_bytes())],
+                    timeout=3.0,
                 )
+                await asyncio.wait_for(self._history_received_event.wait(), timeout=2.5)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("[%s] 开盖后刷新日志忽略异常: %s", self.device_name, err)
+            self._state.last_sync_time = datetime.now().astimezone()
+            self.async_set_updated_data(self._state)
             self._schedule_idle_disconnect()
 
     async def async_refresh_history(self) -> None:
-        """DP 103: 下发 5 字节全零请求硬件主动上报全部开盖历史日志。"""
-        async with self._ble_lock:
-            await self._async_ensure_connected_locked()
-            self._dp_received_event.clear()
-            await self._ble_client.async_publish_dps(
-                [(DP_FEED_HISTORY, DT_RAW, PF003Codec.encode_dp103_refresh_bytes())]
-            )
-            try:
-                await asyncio.wait_for(self._dp_received_event.wait(), timeout=3.0)
-            except TimeoutError:
-                pass
-            self._schedule_idle_disconnect()
+        """刷新开盖历史日志按钮：直接执行一次无防抖全量同步（同时更新历史记录、定时开关与倒计时）。"""
+        await self.async_sync_now()
 
     async def async_set_dual_schedule(
         self,
@@ -394,9 +475,10 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
         new_schedule = PF003Codec.decode_dp101_bytes(payload)
 
         async with self._ble_lock:
-            await self._async_ensure_connected_locked()
-            await self._ble_client.async_publish_dps(
-                [(DP_MEAL_SCHEDULE, DT_RAW, payload)]
+            await self._async_run_with_reconnect_locked(
+                lambda: self._ble_client.async_publish_dps(
+                    [(DP_MEAL_SCHEDULE, DT_RAW, payload)]
+                )
             )
             # 乐观更新本地状态，并短暂等待硬件回报新的 DP 102 倒计时
             self._state.schedule = new_schedule
@@ -437,22 +519,26 @@ class PetoneerPF003Coordinator(DataUpdateCoordinator[PF003State]):
     async def async_set_buzzer(self, enabled: bool) -> None:
         """DP 104: 设置开盖蜂鸣器提示音开关 (True=开启, False=静音)。"""
         async with self._ble_lock:
-            await self._async_ensure_connected_locked()
-            await self._ble_client.async_publish_dps(
-                [(DP_BUZZER_SWITCH, DT_BOOL, bool(enabled))]
+            await self._async_run_with_reconnect_locked(
+                lambda: self._ble_client.async_publish_dps(
+                    [(DP_BUZZER_SWITCH, DT_BOOL, bool(enabled))]
+                )
             )
             self._state.buzzer_enabled = bool(enabled)
+            self._state.last_sync_time = datetime.now().astimezone()
             self.async_set_updated_data(self._state)
             self._schedule_idle_disconnect()
 
     async def async_set_manual_button(self, enabled: bool) -> None:
         """DP 105: 设置机身实体手动开盖按键使能 (True=允许, False=禁用防误触; FW>=2.0)。"""
         async with self._ble_lock:
-            await self._async_ensure_connected_locked()
-            await self._ble_client.async_publish_dps(
-                [(DP_MANUAL_BUTTON, DT_BOOL, bool(enabled))]
+            await self._async_run_with_reconnect_locked(
+                lambda: self._ble_client.async_publish_dps(
+                    [(DP_MANUAL_BUTTON, DT_BOOL, bool(enabled))]
+                )
             )
             self._state.manual_button_enabled = bool(enabled)
+            self._state.last_sync_time = datetime.now().astimezone()
             self.async_set_updated_data(self._state)
             self._schedule_idle_disconnect()
 

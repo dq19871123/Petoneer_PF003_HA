@@ -93,7 +93,8 @@ class FeedHistoryEntry:
 
     def to_local_datetime(self, tz: timezone | None = None) -> datetime:
         """将秒级 UNIX 时间戳转换为本地/指定时区 datetime。"""
-        return datetime.fromtimestamp(self.timestamp, tz=tz)
+        effective_tz = tz if tz is not None else datetime.now().astimezone().tzinfo
+        return datetime.fromtimestamp(self.timestamp, tz=effective_tz)
 
     def to_dict(self, tz: timezone | None = None) -> dict[str, object]:
         """转换为适合写入 HA 实体 extra_state_attributes 的字典结构。"""
@@ -108,10 +109,10 @@ class FeedHistoryEntry:
         }
 
     def format_summary(self, tz: timezone | None = None) -> str:
-        """生成简洁可读的状态摘要文本。"""
+        """生成简洁可读的状态摘要文本（精确到秒，便于区分同分钟内多次操作）。"""
         dt = self.to_local_datetime(tz=tz)
         return (
-            f"{dt.strftime('%Y-%m-%d %H:%M')} "
+            f"{dt.strftime('%Y-%m-%d %H:%M:%S')} "
             f"{BOWL_LABEL_ZH[self.bowl]} ({TRIGGER_LABEL_ZH[self.trigger]})"
         )
 
@@ -253,8 +254,29 @@ class PF003Codec:
         """解码 App 层 10*N 十六进制历史日志字符串。"""
         return cls.decode_dp103_bytes(bytes.fromhex(hex_str))
 
+    @staticmethod
+    def merge_history_entries(
+        existing: list[FeedHistoryEntry],
+        incoming: list[FeedHistoryEntry],
+        max_entries: int = 100,
+    ) -> list[FeedHistoryEntry]:
+        """合并已有与新上报的 DP 103 记录（去重并按时间戳降序），防止单条增量上报或空回显包覆盖全量历史。"""
+        if not incoming:
+            return list(existing)
+        merged_map: dict[tuple[str, int, int], FeedHistoryEntry] = {}
+        for item in existing:
+            merged_map[(item.bowl, item.trigger_code, item.timestamp)] = item
+        for item in incoming:
+            merged_map[(item.bowl, item.trigger_code, item.timestamp)] = item
+        merged = sorted(
+            merged_map.values(),
+            key=lambda item: item.timestamp,
+            reverse=True,
+        )
+        return merged[: max(1, max_entries)]
+
     # ------------------------------------------------------------------
-    # 餐盒计划执行状态判定 (对齐 DoubleMealFeederDeviceInfoActivity.java)
+    # 餐盒计划执行状态判定 (对齐 DoubleMealFeederDeviceInfoActivity.java 并容忍晶振微小秒差)
     # ------------------------------------------------------------------
     @staticmethod
     def resolve_bowl_plan_status(
@@ -277,13 +299,14 @@ class PF003Codec:
         if target_min == 0:
             return "idle"
 
-        ref_now = now or datetime.now()
-        target_hhmm = f"{target_min // 60:02d}:{target_min % 60:02d}"
+        ref_now = (now or datetime.now()).astimezone()
         for item in history:
             if item.bowl != bowl or item.trigger != "timer":
                 continue
             dt = datetime.fromtimestamp(item.timestamp, tz=ref_now.tzinfo)
-            if dt.date() == ref_now.date() and dt.strftime("%H:%M") == target_hhmm:
+            rec_min = dt.hour * 60 + dt.minute
+            # 允许 ±3 分钟晶振秒差（防止 07:30 计划在 07:29:59 触发时因跨分被漏判为 idle）
+            if dt.date() == ref_now.date() and abs(rec_min - target_min) <= 3:
                 return "executed"
         return "idle"
 

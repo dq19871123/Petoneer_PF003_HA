@@ -85,8 +85,8 @@ CONF_IDLE_DISCONNECT_SECONDS: Final = "idle_disconnect_seconds"
 CONF_POLL_INTERVAL_MINUTES: Final = "poll_interval_minutes"
 CONF_AUTO_ENABLE_ON_TIME_CHANGE: Final = "auto_enable_on_time_change"
 
-# 默认值：针对 ESPHome ESP32 蓝牙代理（3 并发槽位）与 4×AA 干电池续航优化
-DEFAULT_IDLE_DISCONNECT_SECONDS: Final = 45
+# 默认值：空闲保活 60 秒完整覆盖单轮自动化校验+接力写入，兼顾并发连接槽位释放与 4×AA 电池续航
+DEFAULT_IDLE_DISCONNECT_SECONDS: Final = 60
 DEFAULT_POLL_INTERVAL_MINUTES: Final = 60
 DEFAULT_AUTO_ENABLE_ON_TIME_CHANGE: Final = True
 
